@@ -10,7 +10,7 @@ Painel refeito em 04/12/2026, com três abas:
 2. **Dezembro: o que falta** — saldo no SIAFI (empenhado a liquidar + crédito disponível) contra três leituras de dezembro: modelo sobre o SIAFI, planilha da PROGEP como enviada e PROGEP ajustada; por ação, por unidade (UFPB e HULW) e por natureza × notas de empenho.
 3. **Método e fontes**.
 
-Posição SIAFI de 03/12/2026 (folha de novembro liquidada). DW SIAPE de janeiro a outubro/2026; novembro e dezembro do SIGEPE pela planilha da PROGEP recebida em 03/12/2026.
+Posição SIAFI de 03/12/2026 (folha de novembro liquidada). DW SIAPE extraído em 04/12/2026: ativos e aposentados de janeiro a outubro; pensionistas e descontos de janeiro a novembro. Rendimentos de ativos e aposentados de novembro e a projeção de dezembro pela planilha da PROGEP recebida em 03/12/2026.
 
 ## `completo.html` — painel anterior
 
