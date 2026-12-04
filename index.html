@@ -92,6 +92,7 @@ tr.grp td{background:var(--surface-2);font-weight:600;text-align:left;border-top
 tr.grp .tag{background:var(--surface);margin-left:6px}
 tr.enc td{text-align:left;white-space:normal;color:var(--fg-2);font-size:.8rem;padding:8px 10px 14px;line-height:1.45} tr.enc b{color:var(--fg)}
 tr.cur td{background:var(--accent-soft)}
+table.plan th,table.plan td{padding:6px 6px} table.plan td.nat{min-width:170px;max-width:230px} .lv{font-size:.7rem;font-weight:400}
 tr.sub2 td{font-weight:600;color:var(--fg-2);border-bottom:2px solid var(--line)}
 details.card>summary{cursor:pointer;font-weight:600;font-size:.95rem} details.card[open]>summary{margin-bottom:8px}
 dl.defs{display:grid;grid-template-columns:minmax(150px,max-content) 1fr;gap:4px 16px;margin:6px 0 0;font-size:.84rem;max-width:110ch} dl.defs dt{font-weight:600} dl.defs dd{margin:0;color:var(--fg-2)}
@@ -347,8 +348,12 @@ function plan(u, cen){
     g.els.forEach(x=>{ x.fe = x.dez-x.ne; x.uso = Math.min(Math.max(x.fe,0),x.disp); x.adet = Math.max(x.fe,0)-x.uso; x.sob = (x.disp-x.uso)+Math.max(-x.fe,0); });
     // crédito a liberar: detalha por inteiro as naturezas de menor valor; a maior fica com o que restar e aguarda anulação, remanejamento ou crédito novo
     let rem = g.pool; g.els.forEach(x=>{ x.det = 0; }); g.els.filter(x=>x.adet>0.005).sort((a,b)=>a.adet-b.adet).forEach(x=>{ x.det = Math.min(x.adet,Math.max(0,rem)); rem -= x.det; });
-    g.els.forEach(x=>{ x.pend = x.adet-x.det; });
-    ['dez','ne','disp','adet','det','pend','sob','fe'].forEach(k=>{ g[k] = sum(g.els.map(x=>x[k])); });
+    g.els.forEach(x=>{ x.pend = x.adet-x.det; x.livD = x.disp-x.uso; x.livE = Math.max(-x.fe,0); x.rem = 0; x.anu = 0; });
+    // o que ficou faltando sai primeiro do crédito detalhado sem empenho (dá para remanejar já) e só depois de empenho a anular; em cada caso, da maior sobra para a menor
+    let need = sum(g.els.map(x=>x.pend));
+    g.els.filter(x=>x.livD>0.005).sort((a,b)=>b.livD-a.livD).forEach(x=>{ x.rem = Math.min(x.livD,Math.max(0,need)); need -= x.rem; });
+    g.els.filter(x=>x.livE>0.005).sort((a,b)=>b.livE-a.livE).forEach(x=>{ x.anu = Math.min(x.livE,Math.max(0,need)); need -= x.anu; });
+    ['dez','ne','disp','adet','det','pend','sob','fe','rem','anu','livD','livE'].forEach(k=>{ g[k] = sum(g.els.map(x=>x[k])); });
     g.saldo = g.ne+g.disp+g.pool; g.res = g.saldo-g.dez; g.ptres = D.ptres[u+'|'+g.k] || (D.pool.find(p=>p.ug===u && p.a===g.a && p.po===g.po)||{}).ptres || ''; g.lab = `${g.a} · ${PON[g.k]||('PO '+g.po)}`; });
   return out.filter(g=>!(Z(g.dez)&&Z(g.saldo)&&Z(g.indisp))).sort((a,b)=>AC2.indexOf(a.a)-AC2.indexOf(b.a) || a.po.localeCompare(b.po));
 }
@@ -359,32 +364,35 @@ const intraA = P => Math.max(0,faltaP(P)-faltaA(P));                            
 const ondeFalta = P => { const x = [...resA(P)].filter(([a,v])=>v<-0.005); return x.length ? x.map(([a,v])=>`${a} ${money(-v)}`).join(' · ') : 'nenhuma ação com falta'; };
 function encaminha(g, P){
   const X = g.adet, F = g.sob, pool = g.pool; const pf = g.pf.size ? `, fonte ${[...g.pf].join(' e ')}` : '';
-  const det = g.els.filter(x=>x.det>0.005).sort((a,b)=>a.det-b.det), wait = g.els.filter(x=>x.pend>0.005), sobras = g.els.filter(x=>x.sob>0.005).sort((a,b)=>b.sob-a.sob);
+  const det = g.els.filter(x=>x.det>0.005).sort((a,b)=>a.det-b.det), wait = g.els.filter(x=>x.pend>0.005);
   const full = det.filter(x=>x.pend<=0.005), part = det.filter(x=>x.pend>0.005);
-  const lst = a => a.map(x=>`${e6f(x.e)} ${money(x.det)}`).join('; ');
-  const detTxt = (full.length ? `integral em ${lst(full)}` : '')+(part.length ? `${full.length?'; e ':''}parcial em ${lst(part)}` : '');
-  const waitTxt = wait.map(x=>`${e6f(x.e)} aguarda ${money(x.pend)}`).join('; ');
-  const sobTxt = sobras.length ? ` (${sobras.slice(0,3).map(x=>`${e6f(x.e)} ${money(x.sob)}`).join('; ')})` : '';
+  const lst = (a,k) => a.map(x=>`${e6f(x.e)} ${money(x[k])}`).join('; ');
+  const detTxt = (full.length ? `integral em ${lst(full,'det')}` : '')+(part.length ? `${full.length?'; e ':''}parcial em ${lst(part,'det')}` : '');
+  const jn = a => a.length>1 ? a.slice(0,-1).join(', ')+' e '+a[a.length-1] : (a[0]||''); const dest = jn(wait.map(x=>e6f(x.e)));
+  const rem = g.els.filter(x=>x.rem>0.005).sort((a,b)=>b.rem-a.rem), anu = g.els.filter(x=>x.anu>0.005).sort((a,b)=>b.anu-a.anu);
   let t = Z(pool) ? '<b>Sem crédito a liberar neste PTRES.</b> ' : `<b>Crédito a liberar (sem PI${pf}): ${money(pool)}.</b> `;
   if (Z(X)) t += Z(g.dez) ? 'Sem despesa de folha prevista.' : `O saldo de empenho e o crédito já detalhado cobrem dezembro${Z(pool)?'':'; o crédito a liberar fica de reserva'}.`;
-  else if (pool>=X-0.005) t += `Detalhar ${money(X)}: ${detTxt}. Restam ${money(pool-X)} a liberar sem destino.`;
-  else { const falta = X-pool-F; const outros = sum(P.filter(o=>o.a===g.a && o!==g).map(o=>Math.max(0,o.res)));
-    t += Z(pool) ? `As naturezas pedem ${money(X)}: ${waitTxt}. ` : `Detalhar todo o crédito a liberar: ${detTxt}. Fica faltando: ${waitTxt}. `;
-    if (falta<=0.005) t += `Esse valor sai das sobras do próprio PTRES${sobTxt}, por anulação de empenho ou remanejamento do detalhamento.`;
-    else t += (F>0.005 ? `As sobras do PTRES${sobTxt} cobrem ${money(F)}; <b>faltam ${money(falta)}</b>` : `<b>Faltam ${money(falta)}</b>`)+(outros>0.005 ? `, e outros planos orçamentários da mesma ação têm sobra de ${money(outros)}, que ${outros>=falta-0.005?'cobre a falta':'cobre parte da falta'} por remanejamento entre POs.` : ': é preciso crédito novo (suplementação ou remanejamento de outra ação).'); }
+  else if (pool>=X-0.005) t += `<b>1. Detalhar ${money(X)}:</b> ${detTxt}. Restam ${money(pool-X)} a liberar sem destino.`;
+  else { const falta = X-pool-F; const outros = sum(P.filter(o=>o.a===g.a && o!==g).map(o=>Math.max(0,o.res))); let n = 1;
+    if (!Z(pool)) t += `<b>${n++}. Detalhar todo o crédito a liberar:</b> ${detTxt}. `;
+    t += `Fica faltando ${money(g.pend)} em ${dest}. `;
+    if (rem.length) t += `<b>${n++}. Remanejar agora ${money(g.rem)}</b> de crédito detalhado sem empenho para ${dest}: ${lst(rem,'rem')}. `;
+    if (anu.length) t += `<b>${n++}. Anular empenho e depois remanejar ${money(g.anu)}</b> para ${dest}: ${lst(anu,'anu')}. `;
+    if (falta>0.005) t += `<b>Ainda faltam ${money(falta)}</b>`+(outros>0.005 ? `; outros planos orçamentários da mesma ação têm sobra de ${money(outros)}, que ${outros>=falta-0.005?'cobre a falta':'cobre parte da falta'} por remanejamento entre POs.` : ': é preciso crédito novo (suplementação ou remanejamento de outra ação).'); }
   if (!Z(g.indisp)) t += ` Crédito indisponível, fora do saldo: ${money(g.indisp)}.`;
   return t + ` <b>Resultado do PTRES: ${g.res>=-0.005 ? 'sobra de '+money(Math.max(0,g.res)) : 'falta de '+money(-g.res)}.</b>`;
 }
 function planTable(el, P){
-  const H = ['Natureza (elemento) e plano interno','Dezembro previsto','Saldo de empenho a liquidar','Falta (+) ou sobra (−) de empenho','Crédito disponível já detalhado','Detalhar agora, do crédito a liberar','Fica faltando (aguarda anulação ou crédito)','Sobra que pode ser remanejada'];
-  let h = '<table><thead><tr>'+H.map((x,i)=>`<th class="${i===5?'sc':''}">${x}</th>`).join('')+'</tr></thead><tbody>';
+  const H = ['Natureza (elemento) e plano interno','Dezembro previsto','Saldo de empenho a liquidar','Falta (+) ou sobra (−) de empenho','Crédito disponível já detalhado','Detalhar agora, do crédito a liberar','Fica faltando','Remanejar agora (detalhado sem empenho)','Anular empenho e depois remanejar'];
+  let h = '<table class="plan"><thead><tr>'+H.map((x,i)=>`<th class="${i===5||i===7?'sc':''}">${x}</th>`).join('')+'</tr></thead><tbody>';
   const pd = v => Z(v) ? '<span class="muted">—</span>' : `<span class="neg-v">${tv(v)}</span>`;
+  const mv = (v,liv) => (Z(v) ? '<span class="muted">—</span>' : `<b>${tv(v)}</b>`)+(liv-v>0.005 ? `<br><span class="muted lv">livre ${tv(liv-v)}</span>` : '');
   P.forEach(g=>{
-    h += `<tr class="grp"><td colspan="8">${esc(g.lab)} <span class="tag">PO ${g.po}</span>${g.ptres?`<span class="tag">PTRES ${g.ptres}</span>`:''}</td></tr>`;
+    h += `<tr class="grp"><td colspan="9">${esc(g.lab)} <span class="tag">PO ${g.po}</span>${g.ptres?`<span class="tag">PTRES ${g.ptres}</span>`:''}</td></tr>`;
     g.els.forEach(x=>{ if (Z(x.dez)&&Z(x.ne)&&Z(x.disp)) return;
-      h += `<tr><td class="nat"><span class="cod">${e6f(x.e)}</span> ${esc(E6N[x.e]||'')} ${[...x.pis].map(p=>`<span class="tag">${p}</span>`).join('')}${x.fs.size>1?`<span class="tag">fontes ${[...x.fs].join(', ')}</span>`:''}</td><td>${f(x.dez)}</td><td>${f(x.ne)}</td><td>${sgn(x.fe)}</td><td>${f(x.disp)}</td><td class="sc"><b>${f(x.det)}</b></td><td>${pd(x.pend)}</td><td>${f(x.sob)}</td></tr>`; });
-    if (g.els.length) h += `<tr class="tot"><td>Total do PTRES</td><td>${f(g.dez)}</td><td>${f(g.ne)}</td><td>${sgn(g.fe)}</td><td>${f(g.disp)}</td><td class="sc">${f(g.det)}</td><td>${pd(g.pend)}</td><td>${f(g.sob)}</td></tr>`;
-    h += `<tr class="enc"><td colspan="8">${encaminha(g,P)}</td></tr>`; });
+      h += `<tr><td class="nat"><span class="cod">${e6f(x.e)}</span> ${esc(E6N[x.e]||'')} ${[...x.pis].map(p=>`<span class="tag">${p}</span>`).join('')}${x.fs.size>1?`<span class="tag">fontes ${[...x.fs].join(', ')}</span>`:''}</td><td>${f(x.dez)}</td><td>${f(x.ne)}</td><td>${sgn(x.fe)}</td><td>${f(x.disp)}</td><td class="sc"><b>${f(x.det)}</b></td><td>${pd(x.pend)}</td><td class="sc">${mv(x.rem,x.livD)}</td><td>${mv(x.anu,x.livE)}</td></tr>`; });
+    if (g.els.length) h += `<tr class="tot"><td>Total do PTRES</td><td>${f(g.dez)}</td><td>${f(g.ne)}</td><td>${sgn(g.fe)}</td><td>${f(g.disp)}</td><td class="sc">${f(g.det)}</td><td>${pd(g.pend)}</td><td class="sc">${mv(g.rem,g.livD)}</td><td>${mv(g.anu,g.livE)}</td></tr>`;
+    h += `<tr class="enc"><td colspan="9">${encaminha(g,P)}</td></tr>`; });
   el.innerHTML = h+'</tbody></table>';
 }
 const NEK = new Map(); D.ne.forEach(n=>{ if (Z(n.aliq)) return; const k = n.ug+'|'+n.a+'|'+n.nd; if (!NEK.has(k)) NEK.set(k,[]); NEK.get(k).push(n); });
@@ -430,6 +438,7 @@ function renderDez(){
     finds($('d-find-'+u),[
       {c:r.falta>1e5?'crit':'good',b:`${u}: ${r.falta>0.005?'falta de crédito de '+money(r.falta):'o saldo cobre dezembro'}`,p:(faltas.length?`Falta em ${faltas.map(([a,v])=>`${ACN(a)} (${money(-v)})`).join('; ')}: só se resolve com crédito novo ou remanejamento de outra ação. `:'')+(intras.length?`Dentro da mesma ação, ${intras.map(g=>`${g.lab} tem falta de ${money(-g.res)}`).join('; ')}, coberta por sobra de outro plano orçamentário. `:'')+`Dezembro previsto de ${money(r.dez)} contra ${money(r.saldo)} de saldo: ${money(r.ne)} de empenho a liquidar, ${money(r.disp)} de crédito já detalhado e ${money(r.pool)} a liberar. As demais ações somam sobra de ${money(r.sobra)}.`},
       detalhar.length ? {c:'',b:`${u}: onde detalhar o crédito a liberar`,p:detalhar.map(g=>`${g.lab} (PTRES ${g.ptres}): ${money(g.det)} de ${money(g.pool)} — ${g.els.filter(x=>x.det>0.005).sort((a,b)=>a.det-b.det).map(x=>`${e6f(x.e)} ${money(x.det)}${x.pend>0.005?' (parcial)':''}`).join(', ')}`).join('; ')+'. Onde o crédito a liberar não cobre tudo, as naturezas menores recebem o valor integral e só a maior fica parcial, aguardando anulação de empenho ou crédito.'} : null,
+      P.some(g=>g.rem>0.005||g.anu>0.005) ? {c:'',b:`${u}: remanejar agora e anular para remanejar depois`,p:`Remanejar agora, de crédito detalhado sem empenho: ${P.filter(g=>g.rem>0.005).map(g=>`${g.lab} ${money(g.rem)} (${g.els.filter(x=>x.rem>0.005).sort((a,b)=>b.rem-a.rem).map(x=>`${e6f(x.e)} ${money(x.rem)}`).join(', ')}) para ${g.els.filter(x=>x.pend>0.005).map(x=>e6f(x.e)).join(', ')}`).join('; ')||'nada'}. Anular empenho e depois remanejar: ${P.filter(g=>g.anu>0.005).map(g=>`${g.lab} ${money(g.anu)} (${g.els.filter(x=>x.anu>0.005).sort((a,b)=>b.anu-a.anu).map(x=>`${e6f(x.e)} ${money(x.anu)}`).join(', ')})`).join('; ')||'nada'}. As notas de empenho de cada natureza estão no quadro de subitens.`} : null,
       (g09||g20) && cen!=='pg' ? {c:'warn',b:`${u}: margem de erro em patronal, 13º e férias`,p:(g09?`Na 09HB a projeção usa patronal de ${money(prV)}; se dezembro repetir outubro (${money(prOut)}), o resultado passa de ${g09.res<0?'falta de '+money(-g09.res):'sobra de '+money(g09.res)} para ${g09.res+prV-prOut<0?'falta de '+money(-(g09.res+prV-prOut)):'sobra de '+money(g09.res+prV-prOut)}. `:'')+(g20?`Na 20TP, adiantamento do 13º e férias de janeiro somam ${money(sz20)}; cada 5% a mais ou a menos muda o resultado em ${money(0.05*sz20)}, contra ${g20.res>=0?'sobra':'falta'} de ${money(Math.abs(g20.res))}.`:'')} : null,
       dea.length && sum(dea.map(x=>x.pgv))>1e5 ? {c:'warn',b:`${u}: exercícios anteriores de ativos`,p:`A PROGEP prevê ${money(sum(dea.map(x=>x.pgv)))} em 31.90.92.11 para dezembro; novembro liquidou ${money(sum(dea.map(x=>x.nov)))} e o modelo usa a média do ano (${money(sum(dea.map(x=>x.mod)))}). Confirmar com a PROGEP os processos já reconhecidos.`} : null,
       pend.length ? {c:'',b:`${u}: novembro ainda por liquidar`,p:`Sem liquidação de novembro até ${D.pos}; a projeção conta dois meses pelo valor de outubro: ${pend.map(x=>`${ndf(x.nd)} ${esc(NOME(x.nd).toLowerCase())} ${money(x.pend)} por mês`).join('; ')}.`} : null
@@ -462,7 +471,7 @@ function renderMet(){
   $('m-dez').innerHTML = li([
     `<b>Unidades</b>: UFPB e HULW têm PTRES e planos internos próprios (HULW = planos internos V0000N71). O crédito de uma não cobre a outra sem remanejamento, por isso tudo é mostrado em separado.`,
     `<b>Saldo de empenho a liquidar</b> = saldo das notas de empenho da folha na posição de ${D.pos}. <b>Crédito disponível já detalhado</b> = crédito com PI e natureza (elemento), ainda não empenhado. <b>Crédito a liberar</b> = crédito disponível sem PI (natureza 31.90.00, 31.91.00 ou 33.90.00), que depende de detalhamento por nota de crédito; a unidade vem do bloco de PTRES em que a linha aparece no relatório.`,
-    `<b>Onde detalhar</b>, por PTRES e elemento: falta de empenho = dezembro previsto − saldo a liquidar (somando subitens, planos internos e fontes do mesmo elemento); ela usa primeiro o crédito já detalhado no elemento, e o restante é o que precisa vir do crédito a liberar. Quando o crédito a liberar não cobre tudo, o detalhamento sugerido atende por inteiro as naturezas de menor valor e deixa só a maior com valor parcial, de modo que o complemento posterior (após anulação de empenho, remanejamento ou crédito novo) seja um único detalhamento. Sobra remanejável = crédito detalhado não usado mais empenho além de dezembro. Falta de crédito do PTRES = o que as naturezas pedem − crédito a liberar − sobras remanejáveis, quando positiva.`,
+    `<b>Onde detalhar</b>, por PTRES e elemento: falta de empenho = dezembro previsto − saldo a liquidar (somando subitens, planos internos e fontes do mesmo elemento); ela usa primeiro o crédito já detalhado no elemento, e o restante é o que precisa vir do crédito a liberar. Quando o crédito a liberar não cobre tudo, o detalhamento sugerido atende por inteiro as naturezas de menor valor e deixa só a maior com valor parcial, de modo que o complemento posterior (após anulação de empenho, remanejamento ou crédito novo) seja um único detalhamento. O que fica faltando é coberto, nesta ordem, por (a) crédito já detalhado em outra natureza do PTRES e sem empenho, que pode ser remanejado de imediato, e (b) saldo de empenho além de dezembro, que precisa ser anulado antes de remanejar; em cada caso, da maior sobra para a menor. O que sobra além disso aparece como "livre". Falta de crédito do PTRES = o que as naturezas pedem − crédito a liberar − sobras remanejáveis, quando positiva.`,
     `Quando um subitem é executado em mais de um plano orçamentário (saúde de ativos e de inativos, na 2004), a projeção é dividida na proporção do liquidado em novembro.`,
     `<b>Modelo sobre o SIAFI</b>, por unidade e natureza: (1) 13º, férias e patronal do RPPS = valor pago na folha de dezembro/2025 × crescimento da base até outubro/2026 (20TP e 09HB ${pct((G['20TP']-1)*100,1)}; 0181 ${pct((G['0181']-1)*100,1)}); (2) sentenças e exercícios anteriores = média de janeiro a novembro; (3) naturezas em que novembro ficou a até 15% de outubro = novembro; (4) naturezas irregulares (desvio acima de 60% da média de janeiro a outubro) = média de janeiro a novembro; (5) demais = outubro, quando novembro está inflado pelo 13º ou ainda não foi liquidado, ou novembro.`,
     `<b>PROGEP como enviada</b> = coluna de dezembro da planilha. <b>PROGEP ajustada</b> = dezembro da PROGEP, trocando pelo modelo as linhas de 13º, férias e patronal, as rubricas em que dezembro repete um novembro com 13º e as linhas que a PROGEP não alterou.`
@@ -496,7 +505,7 @@ function skeleton(){
   $('d-units').innerHTML = UGS.map(u=>`<div class="ugh"><h2>${u}</h2><span>${u==='UFPB'?'universidade, sem o hospital':'Hospital Universitário Lauro Wanderley: PTRES e planos internos próprios (V0000N71)'}</span></div>
     <div class="kpis k5" id="d-kpis-${u}"></div>
     <div class="card"><h3>${u} · saldo e falta por PTRES</h3><div class="note">Saldo total = empenho a liquidar + crédito já detalhado + crédito a liberar. A coluna destacada é o crédito que ainda precisa de detalhamento.</div><div class="tbl-wrap" id="d-ptres-${u}"></div></div>
-    <div class="card"><h3>${u} · onde reforçar o empenho e onde detalhar o crédito</h3><div class="note">Por PTRES e natureza (elemento de despesa, o nível em que o crédito é detalhado). Falta de empenho = dezembro previsto menos o saldo a liquidar. Ela é coberta primeiro pelo crédito já detalhado no próprio elemento; o que sobrar vem do crédito sem PI. <b>Detalhar agora</b> atende por inteiro as naturezas menores; quando o crédito a liberar não basta, só a maior fica com valor parcial e o complemento aparece em <b>fica faltando</b>. A linha em texto ao fim de cada PTRES diz o que fazer.</div><div class="tbl-wrap" id="d-plan-${u}"></div></div>
+    <div class="card"><h3>${u} · onde reforçar o empenho e onde detalhar o crédito</h3><div class="note">Por PTRES e natureza (elemento de despesa, o nível em que o crédito é detalhado). Falta de empenho = dezembro previsto menos o saldo a liquidar. Ela é coberta primeiro pelo crédito já detalhado no próprio elemento; o que sobrar vem do crédito sem PI. <b>Detalhar agora</b> atende por inteiro as naturezas menores; quando o crédito a liberar não basta, só a maior fica parcial e o complemento aparece em <b>fica faltando</b>. Esse complemento sai de <b>remanejar agora</b> (crédito já detalhado em outra natureza, sem empenho) e, se não bastar, de <b>anular empenho e depois remanejar</b>. "Livre" é a sobra que não precisa ser usada. O texto ao fim de cada PTRES traz os passos em ordem.</div><div class="tbl-wrap" id="d-plan-${u}"></div></div>
     <details class="card"><summary id="d-ne-sum-${u}"></summary><div class="note">Reforçar (+) = dezembro previsto acima do saldo da nota; anular (−) = saldo de empenho além de dezembro, que volta ao crédito disponível do elemento.</div><div class="tbl-wrap tall" id="d-ne-${u}"></div></details>
     <details class="card"><summary>${u} · 13º, férias e patronal: dezembro/2025 × projeção × PROGEP</summary><div class="note">Dezembro traz as férias de janeiro e o adiantamento do 13º do ano seguinte de quem sai de férias. O modelo usa o que foi pago na folha de dezembro/2025, corrigido pelo crescimento da base até outubro/2026. A planilha da PROGEP repete o 13º cheio em dezembro e traz férias muito abaixo de dezembro/2025.</div><div class="tbl-wrap" id="d-saz-${u}"></div></details>
     <div class="findings" id="d-find-${u}"></div>`).join('');
