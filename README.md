@@ -1,18 +1,19 @@
 # Folha de pessoal da UFPB — 2026
 
-Painel interativo (HTML único, sem dependências externas) com a análise integrada SIGEPE × SIAFI da folha de pessoal da UFPB em 2026, elaborado pela CODEOR/PROPLAN para decisão superior.
+Painel interativo (HTML único, sem dependências externas) elaborado pela CODEOR/PROPLAN para decisão superior.
 
-Abra `index.html` no navegador (ou pelo GitHub Pages, se habilitado).
+## `index.html` — SIGEPE × SIAFI e o que falta para dezembro
 
-## Conteúdo
+Painel refeito em 04/12/2026, com três abas:
 
-- Visão executiva, composição da folha (SIGEPE/DDP), descontos e líquido
-- Execução SIAFI 2026 (posição de 03/12/2026), conciliação SIGEPE × SIAFI e mês a mês
-- Pagamentos SIAFI 2026 por mês e por documento
-- Histórico 2016–2026 e projeções 2026–2027
-- Crédito e detalhamento por PTRES (como liberar o disponível não detalhado)
-- Folha de outubro × notas de empenho, por natureza de despesa e subitem (UFPB e HULW)
-- Pensionistas de outubro × notas de empenho (UFPB e HULW-PC), com as NEs partilhadas consumidas em sequência
-- Premissas, alertas e fontes
+1. **SIGEPE × SIAFI** — folha do SIGEPE (DW SIAPE, por conta contábil) contra o liquidado no SIAFI nas mesmas naturezas de despesa, mês a mês e por natureza; conferência do 13º de novembro; o que só existe no SIAFI (patronal, Funpresp, INSS, requisitados, auxílio-funeral).
+2. **Dezembro: o que falta** — saldo no SIAFI (empenhado a liquidar + crédito disponível) contra três leituras de dezembro: modelo sobre o SIAFI, planilha da PROGEP como enviada e PROGEP ajustada; por ação, por unidade (UFPB e HULW) e por natureza × notas de empenho.
+3. **Método e fontes**.
 
-Fontes: SIAPE/SIGEPE (DDP e GRCOFINDDP), SIAFI / Tesouro Gerencial. Valores em R$ exatos (com alternância para R$ milhões).
+Posição SIAFI de 03/12/2026 (folha de novembro liquidada). DW SIAPE de janeiro a outubro/2026; novembro e dezembro do SIGEPE pela planilha da PROGEP recebida em 03/12/2026.
+
+## `completo.html` — painel anterior
+
+O painel anterior, com 15 abas (visão executiva, composição, descontos, execução, conciliação, pagamentos por documento, histórico, projeções, PTRES, folha × notas de empenho, modelo SPO com exportação em Excel, PROGEP × SIAFI), fica preservado na posição de 03/12/2026.
+
+Fontes: SIAPE/SIGEPE (DW SIAPE), SIAFI / Tesouro Gerencial, planilha de projeção da PROGEP. Valores em R$ exatos (com alternância para R$ milhões).
