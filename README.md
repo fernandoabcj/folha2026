@@ -10,7 +10,7 @@ Painel refeito em 04/12/2026, com três abas, sempre com UFPB e HULW em separado
 2. **SIGEPE × SIAFI** — folha do SIGEPE (DW SIAPE, por conta contábil) contra o liquidado no SIAFI nas mesmas naturezas de despesa, mês a mês e por natureza; conferência do 13º de novembro.
 3. **Método e fontes**.
 
-Posição SIAFI de 03/12/2026 (folha de novembro liquidada). DW SIAPE extraído em 04/12/2026: ativos e aposentados de janeiro a outubro; pensionistas e descontos de janeiro a novembro. Rendimentos de ativos e aposentados de novembro e a projeção de dezembro pela planilha da PROGEP recebida em 03/12/2026.
+Posição SIAFI de 03/12/2026 (folha de novembro liquidada), com o crédito disponível ajustado pelas notas de crédito 2026NC002638 e 2026NC002640 a 2026NC002644, de 04/12/2026. DW SIAPE extraído em 04/12/2026: ativos e aposentados de janeiro a outubro; pensionistas e descontos de janeiro a novembro. Rendimentos de ativos e aposentados de novembro e a projeção de dezembro pela planilha da PROGEP recebida em 03/12/2026.
 
 ## `completo.html` — painel anterior
 
