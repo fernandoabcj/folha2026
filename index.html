@@ -342,6 +342,8 @@ const ROWS = (()=>{ const M = new Map();
     const ps = (D.dw.pss||{})[o.ug], sp = SIAK.get(o.ug+'|'+o.a+'|'+o.nd);
     if (HASDW && o.nd===PATR && ps && sp && sum(ps.slice(5,11))>0){ const rz = sum(sp.m.slice(5,11))/sum(ps.slice(5,11)); o.dw = rz*ps[11]; o.dwr = `${nf(3).format(rz)} × contribuição dos servidores ativos ao PSS na folha de dezembro (${money(ps[11])}); a razão é a de junho a novembro entre a patronal liquidada e o PSS descontado`; o.inDW = true; }
     else if (HASDW && w && w.any && !SO(o.nd)){ o.dw = w.dz; o.dwr = 'folha de dezembro no DW SIAPE'; o.inDW = true; }
+    else if (HASDW && (o.nd==='33900801'||o.nd==='33900803') && D.pedido){   // auxílio-funeral: não há rubrica no DW SIAPE nem linha no pedido da PRA; não se projeta falta por média
+      o.dw = Math.min(o.mod,o.ne); o.inDW = false; o.dwr = `auxílio-funeral não tem rubrica na folha do DW SIAPE nem linha no pedido da PRA: considerado até o saldo de empenho (${money(o.ne)}); a média liquidada de janeiro a novembro é ${money(o.mod)}`; }
     else { o.dw = o.mod; o.dwr = 'não passa pela folha do SIGEPE: '+o.rule; o.inDW = false; } });
   return rows; })();
 const SCN = {dw:'Folha de dezembro (DW SIAPE)', mod:'Modelo sobre o SIAFI', aj:'PROGEP ajustada', pg:'PROGEP como enviada'}; const scv = (o,s) => s==='dw' ? o.dw : s==='mod' ? o.mod : s==='aj' ? o.aj : o.pgv;
