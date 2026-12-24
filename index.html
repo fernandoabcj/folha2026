@@ -52,6 +52,8 @@ body.exact .kpi .val{font-size:1.14rem;letter-spacing:-.01em}
 .card>h3{margin-bottom:2px} .card .note{font-size:.8rem;color:var(--muted);margin-bottom:8px;max-width:110ch}
 .tbl-wrap{overflow-x:auto;max-width:100%}
 .tbl-wrap.tall{max-height:74vh;overflow:auto;border:1px solid var(--line-2);border-radius:6px}
+.tbl-wrap.stick{overflow:visible}
+.tbl-wrap.stick th{top:calc(var(--hdr-h,0px) + env(safe-area-inset-top,0px))}
 table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line-2);text-align:right;white-space:nowrap;vertical-align:top}
 th{font-size:.66rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600;background:var(--surface);position:sticky;top:0;z-index:2;white-space:normal;line-height:1.25;vertical-align:bottom;box-shadow:0 1px 0 var(--line)}
@@ -575,6 +577,18 @@ function renderMet(){
 // ============================================================ navegação
 const RENDER = {dezembro:renderDez, comparacao:renderComp, metodo:renderMet}; let CUR = 'dezembro';
 function renderAll(){ Object.values(RENDER).forEach(fn=>fn()); }
+// Cabeçalho das tabelas fixo ao rolar a página: quando a tabela cabe na largura, o contêiner deixa de rolar e o cabeçalho gruda sob a barra do topo (CSS);
+// quando não cabe (tela estreita, rolagem lateral), o cabeçalho é deslocado por script.
+function stickMove(){ const top = document.querySelector('.hdr').getBoundingClientRect().bottom;
+  document.querySelectorAll('.tbl-wrap:not(.tall)').forEach(w=>{ const t = w.querySelector('table'); if (!t || !t.tHead) return; let dy = 0;
+    if (!w.classList.contains('stick') && w.clientWidth){ const r = t.getBoundingClientRect(), hh = t.tHead.offsetHeight; if (r.top < top) dy = Math.max(0, Math.min(top - r.top, r.height - 2*hh)); }
+    const v = dy ? `translateY(${Math.round(dy)}px)` : ''; if (t._dy !== v){ t._dy = v; t.tHead.querySelectorAll('th').forEach(th=>{ th.style.transform = v; }); } }); }
+function stickFit(){ const hd = document.querySelector('.hdr'); document.documentElement.style.setProperty('--hdr-h', Math.round(hd.getBoundingClientRect().height)+'px');
+  document.querySelectorAll('.tbl-wrap:not(.tall)').forEach(w=>{ if (!w.clientWidth) return; w.classList.remove('stick'); if (w.scrollWidth <= w.clientWidth+1) w.classList.add('stick'); }); stickMove(); }
+let STK = 0; const stickSoon = () => { if (STK) return; STK = requestAnimationFrame(()=>{ STK = 0; stickFit(); }); };
+window.addEventListener('scroll', stickMove, {passive:true}); window.addEventListener('resize', stickSoon);
+document.addEventListener('toggle', stickSoon, true);
+if (window.ResizeObserver){ const ro = new ResizeObserver(stickSoon); ro.observe(document.querySelector('.hdr')); ro.observe(document.querySelector('main')); } stickSoon();
 function setFmt(ex){ EXACT = ex; try{ localStorage.setItem('folha-fmt',ex?'exact':'mi'); }catch(e){} document.body.classList.toggle('exact',ex); $('b-exact').setAttribute('aria-pressed',ex?'true':'false'); $('b-mi').setAttribute('aria-pressed',ex?'false':'true'); renderAll(); }
 function setupTabs(){
   const secs = [...document.querySelectorAll('section[role="tabpanel"]')]; const nav = $('tabs');
